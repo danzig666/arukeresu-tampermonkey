@@ -14,7 +14,7 @@ Ha a [Tampermonkey](https://www.tampermonkey.net/) már fut a böngésződben, k
 
 ## Mobilos ellenőrzés az 1.3.0 verziótól
 
-A termékoldal jobb alsó sarkában az **Egy lista** gomb mutatja a felismert ajánlatok számát és a rendezési módot. Koppints rá az ár vagy a szállítással számolt összeg szerinti rendezéshez. Az × a következő újratöltésig elrejti a jelzést.
+Az 1.3.1 verziótól a lista felett az **Egy lista** gomb mutatja a felismert ajánlatok számát és a rendezési módot. Az **Ár + szállítás** gombbal válthatsz a végösszeg szerinti rendezésre. Mobilon a kártyák az eredeti helyükön maradnak az oldal HTML-jében, a képernyőn a kiválasztott sorrendben jelennek meg. Az × a következő újratöltésig elrejti a jelzést.
 
 - **0 ajánlat** esetén nyisd meg a Boltok és árak részt, majd a gombon belül az Újrakeresést. Ha továbbra is nulla, az állapotpanel számai segítenek a hiba azonosításában.
 - **Ha a jelzés hiányzik**, ellenőrizd a telepített verziót, a Tampermonkey webhely-hozzáférését és a [felhasználói szkriptek futtatási engedélyét](https://www.tampermonkey.net/faq.php?ext=dhdg&q=Q209). Ezután nyisd meg új lapon a terméket.
