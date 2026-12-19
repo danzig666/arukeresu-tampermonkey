@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Árukereső - Egyetlen ajánlatlista
 // @namespace    local.arukereso.egylista
-// @version      1.2.1
+// @version      1.3.0
 // @homepageURL  https://github.com/danzig666/arukeresu-tampermonkey
 // @downloadURL  https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/main/Arukereso-EgyLista.user.js
 // @updateURL    https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/main/Arukereso-EgyLista.user.js
@@ -9,7 +9,8 @@
 // @match        https://*.arukereso.hu/*
 // @grant        GM_getValue
 // @grant        GM_setValue
-// @run-at       document-idle
+// @sandbox      DOM
+// @run-at       document-end
 // @noframes
 // ==/UserScript==
 (() => {
@@ -17,6 +18,53 @@
   const all = (root, selector) => Array.from(root.querySelectorAll(selector));
   const txt = e => (e?.textContent || '').replace(/\s+/g,' ').trim();
   const number = s => Number(String(s).replace(/\s/g,'').replace(',','.'));
+
+  const version='1.3.0';
+  const product=()=>/-p\d+(?:\/|$)/i.test(document.location?.pathname||'') ||
+    document.querySelector('#offer-list,.product-page-top,[itemtype$="/Product"]');
+  let badge, panel, summary, counter, detail='', lastError='';
+  function status(message,error=false){
+    if(!product() && !document.querySelector('[data-ak-root]')) {badge?.remove();return;}
+    if(!document.body || !document.createElement('div').attachShadow) return;
+    if(!badge?.isConnected){
+      badge=document.createElement('div');
+      badge.id='ak-single-status';
+      badge.style.cssText='all:initial!important;display:block!important;position:fixed!important;bottom:calc(12px + env(safe-area-inset-bottom,0px))!important;right:10px!important;z-index:2147483647!important';
+      const shadow=badge.attachShadow({mode:'open'});
+      const make=(tag,text,parent=shadow)=>{
+        const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;
+      };
+      make('style',`
+        button,section{font:600 14px/1.4 system-ui,sans-serif;color:white;background:#115f50;border:0;border-radius:12px;padding:10px;box-shadow:0 2px 9px #0003}
+        button{cursor:pointer;min-height:42px}
+        section{background:white;color:#163d34;width:min(285px,81vw);margin-bottom:6px;max-height:60vh;overflow:auto}
+        section button{margin:4px 3px 4px 0}
+        p{font-weight:400;overflow-wrap:anywhere}
+        footer{display:flex;justify-content:flex-end;gap:4px}
+      `);
+      panel=make('section','');panel.hidden=true;
+      make('strong','Árukereső · Egy lista '+version,panel);
+      summary=make('p','',panel);
+      for(const [id,title] of [['0','Olcsók elöl'],['total','Ár szállítással együtt']]){
+        const btn=make('button',title,panel);
+        btn.onclick=()=>{choose(id);panel.hidden=true;run();};
+      }
+      const retry=make('button','Újrakeresés',panel);
+      retry.onclick=()=>run();
+      const bar=make('footer','');
+      counter=make('button','Egy lista',bar);
+      counter.onclick=()=>{panel.hidden=!panel.hidden;};
+      const close=make('button','×',bar);
+      close.setAttribute('aria-label','Jelzés elrejtése az oldal újratöltéséig');
+      close.onclick=()=>badge.style.setProperty('display','none','important');
+      document.body.append(badge);
+    }
+    const label='Egy lista · '+message;
+    if(counter.textContent!==label) counter.textContent=label;
+    counter.style.background=error?'#944315':'#115f50';
+    summary.textContent=detail+(lastError?' · '+lastError:'');
+  }
+  status('indul…');
   const style = document.createElement('style');
   style.textContent = [
     'h2.promoted', '.mpb-head', 'h2.product-header.more',
@@ -24,7 +72,7 @@
     '[data-single-empty]', '[data-single-copy]'
   ].map(s => '#offer-list[data-single-list] > '+s).join(',')+
     ',#offer-list [data-single-copy]{display:none!important}';
-  document.head.append(style);
+  (document.head || document.documentElement).append(style);
 
   const label = 'Ár szállítással együtt';
   const storeKey='offerOrder.v1';
@@ -72,6 +120,7 @@
     '#offer-list .ak-mobile{display:inline-block;margin:8px 0;padding:8px 12px;white-space:normal;max-width:100%;height:auto;cursor:pointer}'+
     '#offer-list .ak-mobile[aria-pressed=true]{background:#126447;color:white}';
 
+  style.textContent=style.textContent.replaceAll('#offer-list',':is(#offer-list,[data-ak-root])');
   function install(root) {
     const box = root.querySelector('#orderby-container');
     const menu = box?.querySelector('.dropdown-menu');
@@ -104,7 +153,8 @@
   function shipping(row) {
     const info=row.querySelector('.delivery-info');
     const field=row.querySelector('[data-title^="Szállítási költség"],.delivery-cost,.shipping-cost');
-    const text=txt(field || info);
+    const text=field||info ? txt(field || info) :
+      (row.innerText || txt(row)).split(/Összesen:|Legalább/)[0];
     if(/Ft\s*-?tól|felett|fölött|feltétel/i.test(text)) return Infinity;
     const fee=text.match(/\+\s*([\d .]+)\s*Ft/i) ||
       text.match(/([\d .]+)\s*Ft\s*szállítási díj/i) ||
@@ -133,9 +183,9 @@
   }
 
   function parse(row) {
-    const p = row.querySelector('[itemprop="price"]');
-    const raw = p?.getAttribute('content') ||
-      txt(row.querySelector('.row-price') || p).match(/[\d\s]+(?=\s*Ft)/i)?.[0];
+    const p = row.querySelector('[itemprop="price"],.row-price,.offer-price,[data-price],.price');
+    const raw = p?.getAttribute('content') || p?.getAttribute('data-price') ||
+      (txt(row.querySelector('.row-price') || p) || row.innerText || txt(row)).match(/\d[\d .\s]*(?=\s*Ft)/i)?.[0]?.replace(/\./g,'');
     const price = raw && number(raw)>0 ? number(raw) : Infinity;
     const shop = txt(row.querySelector('.shopname')) ||
       row.querySelector('.col-rating a.info')?.href || row.querySelector('.col-logo img')?.alt;
@@ -157,22 +207,59 @@
   }
 
   let timer;
+  const priceSelector='[itemprop="price"],.row-price,.offer-price,[data-price],.price';
+  const sellerSelector='[data-akjsid],.shopname,[itemprop="seller"],.jump-link,.jumplink-overlay,.fjump,.col-logo,a[href*="/outgoing/"],a[href*="/stores/"]';
+  function discover(){
+    let root=document.querySelector('#offer-list');
+    const area=root || document.querySelector('#offers,.offer-list,[data-testid="offer-list"]') || document;
+    let nodes=all(area,'.optoffer').filter(n=>!n.querySelector('.optoffer'));
+    if(!nodes.length && product()){
+      const found=new Set();
+      for(const p of all(area,priceSelector)){
+        if(p.closest('.product-page-top,.featured-offers-top,.ak-final,header,footer'))continue;
+        for(let n=p.parentElement;n && n!==area && n!==document.body;n=n.parentElement){
+          if(n.querySelectorAll('[itemprop="price"]').length>1 || n.querySelectorAll('[data-akjsid]').length>2) break;
+          if(n.matches('[itemtype$="/Offer"],.offer-row,.offer-item,.offer-box,[data-offer-id]') ||
+             (n.querySelector(sellerSelector) && (n.querySelector('.delivery-info,.delivery-cost,.shipping-cost,.shopname,[itemprop="seller"]') || /irány a bolt|bolt infó|szállítási díj/i.test(txt(n))))){
+            found.add(n);break;
+          }
+        }
+      }
+      nodes=[...found].filter(n=>![...found].some(x=>x!==n && x.contains(n)));
+      if(!root && nodes.length<2 && area===document) return null;
+    }
+    if(!nodes.length) return null;
+    if(!root){
+      root=area===document?nodes[0].parentElement:area;
+      while(root && !nodes.every(n=>root.contains(n)))root=root.parentElement;
+      if(!root || root===document.body || root===document.documentElement)return null;
+    }
+    root.setAttribute('data-ak-root','');
+    return {root,nodes};
+  }
   function merge() {
-    const root = document.querySelector('#offer-list');
-    if (!root || !root.querySelector('.optoffer')) {
+    lastError='';
+    const data=discover();
+    if(!data){
       document.documentElement.removeAttribute('data-ak-merged');
+      detail='Ajánlatlista: '+all(document,'#offer-list').length+' · Sor: '+all(document,'.optoffer').length+' · Ármező: '+all(document,priceSelector).length+'. Nyisd meg a Boltok és árak részt, majd koppints az Újrakeresésre.';
+      status('0 ajánlat',true);
       return;
     }
+    const {root,nodes}=data;
     install(root);
     const current = root.querySelector('#orderby-container .selected [data-akorderby], #orderby-container option:checked');
     const nativeMode=current?.dataset.akorderby ?? current?.value;
     const mode=saved ?? nativeMode ?? '0';
     restoreNative(root,mode,nativeMode);
     if(!root.isConnected) return;
-    const rows = all(root,'.optoffer').map(parse);
+    const rows = nodes.map(parse);
     if (!rows.length) return;
     const target = root.querySelector('#offer-block-paying') || rows.at(-1).unit.parentElement;
-    if (rows.some(x=>x.unit.contains(target) || x.unit.querySelectorAll('.optoffer').length>1)) return;
+    if(rows.some(x=>x.unit.contains(target) || rows.some(y=>y!==x && x.unit.contains(y.unit)))) {
+      detail='Egymásba ágyazott ajánlatok: '+rows.length;
+      status('eltérő szerkezet',true);return;
+    }
     const blocks = all(root,':scope > [id^="offer-block-"]');
     const split = new Set(rows.filter(x=>!x.unit.hasAttribute('data-single-copy')).map(x=>x.unit.parentElement)).size>1;
     const seen = new Map();
@@ -210,6 +297,10 @@
     for (const block of blocks) block.toggleAttribute('data-single-empty',
       block!==target && !items.some(x=>block.contains(x.unit)) &&
       !all(block,'button').some(b=>!b.closest('.optoffer')));
+    const priced=items.filter(x=>Number.isFinite(x.price)).length;
+    const modeName={'0':'Ár','1':'Értékelés','2':'Készlet','3':'Távolság','total':'Ár + szállítás'}[mode]||'Ár';
+    detail=modeName+' · '+items.length+' ajánlat · '+priced+' felismert ár · '+items.filter(x=>Number.isFinite(x.total)).length+' ismert végösszeg';
+    status(priced===items.length?items.length+' · '+modeName:priced+'/'+items.length+' ár',priced!==items.length);
     for (const link of all(root,'[data-akorderby="0"],#order-dropdown,option')) {
       for (const n of link.childNodes) if(n.nodeType===3)
         n.data=n.data.replace(/Olcsók elöl és \d+ kiemelt/gi,'Olcsók elöl');
@@ -219,14 +310,15 @@
   function run(){
     obs.disconnect();
     try { merge(); }
-    finally { obs.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,
+    catch(err){lastError=String(err).slice(0,160);status('hiba',true);console.error(err);}
+    finally { obs.observe(document.body || document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,
       attributeFilter:['class','content','selected','aria-selected']}); }
   }
   function schedule(){
     if (!timer) timer=setTimeout(()=>{timer=0;run();},90);
   }
   document.addEventListener('click',e=>{
-    const custom=e.target.closest?.('#offer-list .ak-choice, #offer-list .ak-mobile');
+    const custom=e.target.closest?.('[data-ak-root] .ak-choice, [data-ak-root] .ak-mobile');
     if(custom){
       e.preventDefault();
       e.stopPropagation();
@@ -239,7 +331,7 @@
       run();
       return;
     }
-    const a=e.target.closest?.('#offer-list [data-akorderby]');
+    const a=e.target.closest?.('[data-ak-root] [data-akorderby]');
     if (!a) return;
     choose(a.dataset.akorderby);
     schedule();
