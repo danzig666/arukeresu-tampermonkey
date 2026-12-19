@@ -1,13 +1,14 @@
 // ==UserScript==
 // @name         Árukereső - Egyetlen ajánlatlista
 // @namespace    local.arukereso.egylista
-// @version      1.1.1
+// @version      1.2.0
 // @homepageURL  https://github.com/danzig666/arukeresu-tampermonkey
 // @downloadURL  https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/main/Arukereso-EgyLista.user.js
 // @updateURL    https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/main/Arukereso-EgyLista.user.js
 // @description  A termékoldal összes betöltött ajánlata egy listában, szállítással együtt is rendezhető.
 // @match        https://*.arukereso.hu/*
-// @grant        none
+// @grant        GM_getValue
+// @grant        GM_setValue
 // @run-at       document-idle
 // @noframes
 // ==/UserScript==
@@ -26,7 +27,41 @@
   document.head.append(style);
 
   const label = 'Ár szállítással együtt';
-  let totals = false;
+  const storeKey='offerOrder.v1';
+  const valid=value=>['0','1','2','3','total'].includes(value);
+  function readMode(){
+    try {
+      const value=GM_getValue(storeKey,'');
+      if(valid(value)) return value;
+    } catch (err) { console.warn('Árukereső: a rendezés nem olvasható',err); }
+  }
+  let saved=readMode(), totals=saved==='total', restore=true, replay=false;
+  function choose(mode){
+    if(!valid(mode) || replay) return;
+    saved=mode;
+    totals=mode==='total';
+    restore=false;
+    try { GM_setValue(storeKey,mode); }
+    catch (err) { console.warn('Árukereső: a rendezés mentése sikertelen',err); }
+  }
+  function restoreNative(root,mode,current){
+    if(!restore || !saved || totals || !root.querySelector('.optoffer')) return;
+    if(document.readyState==='loading' || document.readyState==='interactive') return;
+    const link=root.querySelector('#orderby-container a[data-akorderby="'+mode+'"]');
+    const select=root.querySelector('#orderby-container select,select#orderby-container');
+    if(!link && !select) return;
+    restore=false;
+    if(mode===current) return;
+    // A távolságot és az értékelési sorrendet az oldal saját vezérlője tudja lekérni.
+    replay=true;
+    try {
+      if(link) link.click();
+      else if(all(select,'option').some(o=>o.value===mode)){
+        select.value=mode;
+        select.dispatchEvent(new Event('change',{bubbles:true}));
+      }
+    } finally { replay=false; schedule(); }
+  }
   const format = new Intl.NumberFormat('hu-HU');
   style.textContent += ' #offer-list .ak-final{display:block;color:#126447;font:bold 14px/1.4 sans-serif;margin:4px 0;white-space:normal}'+
     '#offer-list .ak-final.unknown{color:#666;font-size:12px}'+
@@ -118,15 +153,16 @@
     return {row,unit,key,price,stock,distance,rating,total:Math.round(price)+shipping(row)};
   }
 
-  let pending, timer;
+  let timer;
   function merge() {
     const root = document.querySelector('#offer-list');
     if (!root) return;
     install(root);
     const current = root.querySelector('#orderby-container .selected [data-akorderby], #orderby-container option:checked');
-    const explicit = pending!==undefined;
-    const mode = pending ?? current?.dataset.akorderby ?? current?.value ?? '0';
-    if (pending === current?.dataset.akorderby) pending = undefined;
+    const nativeMode=current?.dataset.akorderby ?? current?.value;
+    const mode=saved ?? nativeMode ?? '0';
+    restoreNative(root,mode,nativeMode);
+    if(!root.isConnected) return;
     const rows = all(root,'.optoffer').map(parse);
     if (!rows.length) return;
     const target = root.querySelector('#offer-block-paying') || rows.at(-1).unit.parentElement;
@@ -145,7 +181,7 @@
     const lower=x=>Number.isFinite(x.total)?x.total:Math.round(x.price);
     if (totals) items.sort((a,b)=>lower(a)-lower(b) || a.total-b.total || byPrice(a,b));
     else if (mode==='0') items.sort(byPrice);
-    else if (split || explicit) {
+    else if (split || nativeMode!==mode || root.dataset.singleMode!==mode && root.hasAttribute("data-single-list")) {
       if (mode==='1') items.sort((a,b)=>b.rating-a.rating);
       if (mode==='2') items.sort((a,b)=>a.stock-b.stock || byPrice(a,b));
       if (mode==='3') items.sort((a,b)=>a.distance-b.distance);
@@ -153,6 +189,7 @@
     const best=items.reduce((min,x)=>Math.min(min,x.total),Infinity);
     items.forEach(x=>showTotal(x,best));
     root.setAttribute('data-single-list','');
+    root.dataset.singleMode=mode;
     for (const x of rows) x.unit.toggleAttribute('data-single-copy',seen.get(x.key)!==x);
     // Az eredeti elemekkel együtt a kattintáskezelők és az ajánlatok hivatkozásai is megmaradnak.
     const visible = rows.filter(x=>seen.get(x.key)===x);
@@ -186,7 +223,8 @@
     if(custom){
       e.preventDefault();
       e.stopPropagation();
-      totals=!totals;
+      const active=document.querySelector('#orderby-container .selected [data-akorderby], #orderby-container option:checked');
+      choose(totals ? (active?.dataset.akorderby ?? active?.value ?? '0') : 'total');
       const box=custom.closest('#orderby-container');
       box?.classList.remove('open','show');
       box?.querySelector('.dropdown-menu')?.classList.remove('show');
@@ -194,16 +232,23 @@
       run();
       return;
     }
-    const a=e.target.closest?.('[data-akorderby]');
+    const a=e.target.closest?.('#offer-list [data-akorderby]');
     if (!a) return;
-    totals=false;
-    pending=a.dataset.akorderby;
+    choose(a.dataset.akorderby);
     schedule();
   },true);
   document.addEventListener('change',e=>{
-    if(e.target.matches?.('#orderby-container select,select#orderby-container')) totals=false;
+    if(e.target.matches?.('#orderby-container select,select#orderby-container')) choose(e.target.value);
     schedule();
   },true);
-  window.addEventListener('pageshow',schedule);
+  window.addEventListener('load',schedule);
+  window.addEventListener('pageshow',e=>{
+    if(e.persisted){
+      saved=readMode();
+      totals=saved==='total';
+      restore=true;
+    }
+    schedule();
+  });
   run();
 })();
