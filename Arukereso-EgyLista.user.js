@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Árukereső - Egyetlen ajánlatlista
 // @namespace    local.arukereso.egylista
-// @version      1.4.0
+// @version      1.5.0
 // @homepageURL  https://github.com/danzig666/arukeresu-tampermonkey
 // @downloadURL  https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/main/Arukereso-EgyLista.user.js
 // @updateURL    https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/main/Arukereso-EgyLista.user.js
@@ -19,7 +19,7 @@
   const txt = e => (e?.textContent || '').replace(/\s+/g,' ').trim();
   const number = s => Number(String(s).replace(/\s/g,'').replace(',','.'));
 
-  const version='1.4.0';
+  const version='1.5.0';
   const product=()=>/-p\d+(?:\/|$)/i.test(document.location?.pathname||'') ||
     document.querySelector('#offer-list,.product-page-top,[itemtype$="/Product"]');
   const totalsActive=message=>message.includes('Ár + szállítás');
@@ -168,7 +168,7 @@
     [data-ak-flow] [data-ak-tail]{order:2147483646!important}
   `;
   const notes=new WeakMap();
-  function visualOrder(root,rows,items,best){
+  function visualOrder(root,rows,items,stats){
     const count=new Map(),groups=new Set(),cards=new Set(),live=new Set();
     for(const {row} of rows){
       for(let n=row;n && n!==root;n=n.parentElement)count.set(n,(count.get(n)||0)+1);
@@ -200,7 +200,7 @@
         if(!note){note=document.createElement('div');notes.set(card,note);note.setAttribute('data-ak-note','');}
         if(card.previousElementSibling!==note)card.before(note);
         note.style.setProperty('order',String(2*i+1),'important');
-        showTotal(x,best,note);
+        showTotal(x,stats,note);
         live.add(note);
       }
     });
@@ -226,18 +226,30 @@
     return Infinity;
   }
 
-  function showTotal(x,best,note) {
-    const el=note;
-    const known=Number.isFinite(x.total);
-    el.className='ak-final'+(known?'':' unknown');
+  // Minden újrarendezéskor csak az eredeti, egyedi, raktáron lévő ajánlatokból számolunk.
+  function estimateShipping(items){
+    const fees=items.map(x=>x.fee).filter(Number.isFinite);
+    const average=fees.length ? Math.round(fees.reduce((a,b)=>a+b,0)/fees.length) : null;
+    for(const x of items){
+      x.estimated=!Number.isFinite(x.fee) && average!==null;
+      x.total=Math.round(x.price)+(x.estimated?average:x.fee);
+    }
+    return {average,count:fees.length,single:items.length===1};
+  }
+
+  function showTotal(x,stats,el) {
+    const ft=n=>format.format(n)+' Ft';
     const base=Math.round(x.price);
-    let text=known?'Szállítással: '+format.format(x.total)+' Ft':
-      Number.isFinite(base)?'Legalább '+format.format(base)+' Ft · Szállítási díj ismeretlen':'Végösszeg nem ismert';
-    if(!known && Number.isFinite(best) && base<best){
-      text+=' · '+format.format(best-base)+' Ft alatti szállítással olcsóbb a legjobb ismert végösszegnél';
-      el.style.color='#955000';
-    } else el.style.color='';
-    if(el.textContent!==text) el.textContent=text;
+    let text;
+    if(!Number.isFinite(base))text='A termék ára nem ismert';
+    else if(stats.average===null)text='Termékár: '+ft(base)+' · Egyik ajánlatnál sincs szállítási díj megadva, nincs becslés.';
+    else if(x.estimated)text='Becsült végösszeg: '+ft(x.total)+' · Szállítás: kb. '+ft(stats.average)+' ('+stats.count+' ismert díj alapján)';
+    else text='Szállítással: '+ft(x.total);
+    if(stats.single)text=(stats.average===null && Number.isFinite(base)?'Termékár: '+ft(base)+' · A szállítási díj nem becsülhető.':text)+' · Csak egy ajánlat van raktáron.';
+    const uncertain=x.estimated || !Number.isFinite(x.total);
+    el.className='ak-final'+(uncertain?' unknown':'');
+    el.style.color=uncertain?'#864600':'';
+    if(el.textContent!==text)el.textContent=text;
   }
 
   function parse(row) {
@@ -282,7 +294,7 @@
       (stars && all(stars,'.star').reduce((n,s)=>n+(/half/i.test(s.className)?0.5:/empty|outline|inactive/i.test(s.className)?0:1),0)) || 0;
     const wrap=row.closest('.offer-wrap');
     const unit=wrap && wrap.querySelectorAll('.optoffer').length===1 && !wrap.contains(row.closest('[id^="offer-block-"]')) ? wrap : row;
-    return {row,unit,keys,price,stock,distance,rating,total:Math.round(price)+shipping(row)};
+    return {row,unit,keys,price,stock,distance,rating,fee:shipping(row)};
   }
 
   let timer;
@@ -357,25 +369,24 @@
     for(const bucket of buckets){
       const available=[...bucket].filter(x=>x.stock===0);
       if(!available.length)continue;
-      const score=x=>4*Number.isFinite(x.price)+2*Number.isFinite(x.total)+Number(!x.row.closest('#offer-block-promoted'));
+      const score=x=>4*Number.isFinite(x.price)+2*Number.isFinite(x.fee)+Number(!x.row.closest('#offer-block-promoted'));
       items.push(available.sort((a,b)=>score(b)-score(a))[0]);
     }
     const kept=new Set(items);
     // Egységes szerveroldali sorrend esetén az értékelés és távolság pontosabb lehet a kijelzett értéknél.
     const byPrice = (a,b)=>a.price-b.price;
-    // Ismeretlen díjnál az alsó korlát számít, azonos összegnél a biztos ár az első.
-    const lower=x=>Number.isFinite(x.total)?x.total:Math.round(x.price);
-    if (totals) items.sort((a,b)=>lower(a)-lower(b) || a.total-b.total || byPrice(a,b));
+    const stats=estimateShipping(items);
+    // Holtversenyben a ténylegesen megadott díj élvez elsőbbséget.
+    if (totals) items.sort((a,b)=>a.total-b.total || Number(a.estimated)-Number(b.estimated) || byPrice(a,b));
     else if (mode==='0') items.sort(byPrice);
     else if (split || nativeMode!==mode || root.dataset.singleMode!==mode && root.hasAttribute("data-single-list")) {
       if (mode==='1') items.sort((a,b)=>b.rating-a.rating);
       if (mode==='2') items.sort((a,b)=>a.stock-b.stock || byPrice(a,b));
       if (mode==='3') items.sort((a,b)=>a.distance-b.distance);
     }
-    const best=items.reduce((min,x)=>Math.min(min,x.total),Infinity);
     const visual=root.hasAttribute('data-ak-flow') || window.matchMedia?.('(pointer:coarse), (max-width: 767px)').matches ||
       window.navigator?.maxTouchPoints>0 || nodes.some(n=>n.matches('.device-mobile'));
-    if(visual)visualOrder(root,rows,items,best);
+    if(visual)visualOrder(root,rows,items,stats);
 
     root.setAttribute('data-single-list','');
     root.dataset.singleMode=mode;
@@ -396,7 +407,7 @@
       let note=notes.get(x.unit);
       if(!note){note=document.createElement('div');note.setAttribute('data-ak-note','');notes.set(x.unit,note);}
       if(x.unit.previousElementSibling!==note)x.unit.before(note);
-      showTotal(x,best,note);
+      showTotal(x,stats,note);
       live.add(note);
     }
     for(const note of all(root,'[data-ak-note]'))if(!live.has(note))note.remove();
@@ -406,7 +417,7 @@
     }
     const priced=items.filter(x=>Number.isFinite(x.price)).length;
     const modeName={'0':'Ár','1':'Értékelés','2':'Készlet','3':'Távolság','total':'Ár + szállítás'}[mode]||'Ár';
-    detail=rows.length+' sor · '+buckets.size+' egyedi · '+items.length+' raktáron · '+priced+' felismert ár · '+items.filter(x=>Number.isFinite(x.total)).length+' ismert végösszeg';
+    detail=rows.length+' sor · '+buckets.size+' egyedi · '+items.length+' raktáron · '+priced+' felismert ár · '+stats.count+' ismert díj · '+items.filter(x=>x.estimated).length+' becslés'+(stats.average===null?'':' · Átlag: '+format.format(stats.average)+' Ft');
     status(items.length+' raktáron · '+modeName,priced!==items.length);
     for (const link of all(root,'[data-akorderby="0"],#order-dropdown,option')) {
       for (const n of link.childNodes) if(n.nodeType===3)
