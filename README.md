@@ -41,9 +41,9 @@ A **Boltok és árak** résznél nyisd meg a **Rendezés** menüt.
 
 ## Szállítási díjak mobilon
 
-Az 1.6.0 verzió a kártyákhoz tartozó díjmezőket és a szállítási részleteket is ellenőrzi. Ha a raktáron lévő ajánlatok egyikénél sem talál díjat mobilon, egyszer megpróbálja lekérni ugyanennek a terméknek az asztali nézetét. A Tampermonkey ehhez kérheti a `GM_xmlhttpRequest` engedélyt. A kérés kizárólag az aktuális Árukereső-domainre megy, sütik és URL-paraméterek nélkül.
+Az 1.6.1 verzió a kártyákhoz tartozó díjmezőket és a szállítási részleteket is ellenőrzi. Ha a raktáron lévő ajánlatok közül legalább egynél hiányzik a díj mobilon, egyszer megpróbálja lekérni ugyanennek a terméknek az asztali nézetét. A Tampermonkey ehhez kérheti a `GM_xmlhttpRequest` engedélyt. A kérés kizárólag az aktuális Árukereső-domainre megy, sütik és URL-paraméterek nélkül.
 
-A script azonos ár és egyező ajánlat- vagy boltazonosító, illetve boltnév alapján párosít. Az átvett díj forrását a végösszeg alatt jelzi. Ha a böngésző ismét mobilnézetet kap, vagy a lekérés nem sikerül, az **Egy lista** panelen láthatod az eredményt. Az **Újrakeresés** újraindítja a lekérést.
+A script azonos ár és egyező ajánlat- vagy boltazonosító, illetve boltnév alapján párosít. A feltüntetett szállítási díj elsőbbséget kap. Egy technikai mezőben szereplő nulla vagy a díjmentes személyes átvétel önmagában nem jelent ingyenes kiszállítást. A lekérés állapota és a párosított díjak száma az **Egy lista** panelen látható. Ha a böngésző ismét mobilnézetet kap, vagy a lekérés nem sikerül, az **Egy lista** panelen láthatod az eredményt. Az **Újrakeresés** újraindítja a lekérést.
 
 ## Mi történik, ha hiányzik a szállítási díj?
 
