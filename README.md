@@ -2,29 +2,15 @@
 
 Az Árukereső termékoldalain egyetlen listában láthatod a kiemelt, a helyben megvásárolható és a többi bolti ajánlatot. A kiemelés nem ad előnyt a rendezésben. Az ismétlődő ajánlat csak egyszer jelenik meg.
 
-[![Telepítés Tampermonkey-val](https://img.shields.io/badge/Tampermonkey-Telep%C3%ADt%C3%A9s-146c43?style=for-the-badge)](https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/main/Arukereso-EgyLista.user.js)
+[![Telepítés vagy frissítés Tampermonkey-val](https://img.shields.io/badge/Tampermonkey-Telep%C3%ADt%C3%A9s_vagy_friss%C3%ADt%C3%A9s-146c43?style=for-the-badge)](https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/refs/heads/main/Arukereso-EgyLista.user.js)
 
-**[Közvetlen telepítés](https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/main/Arukereso-EgyLista.user.js)** · [Forráskód](./Arukereso-EgyLista.user.js) · [Kipróbálás az Árukeresőn](https://bluetooth-adapter.arukereso.hu/tp-link/ub500-plus-p1126653598/)
+[Telepítés vagy frissítés](https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/refs/heads/main/Arukereso-EgyLista.user.js) · [Forráskód](./Arukereso-EgyLista.user.js) · [Kipróbálás az Árukeresőn](https://bluetooth-adapter.arukereso.hu/tp-link/ub500-plus-p1126653598/)
 
 ## Telepítés
 
-1. Telepítsd a [Tampermonkey böngészőbővítményt](https://www.tampermonkey.net/), ha még nincs fent.
-2. Kattints a **[Közvetlen telepítés](https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/main/Arukereso-EgyLista.user.js)** linkre, majd a Tampermonkey ablakában erősítsd meg a telepítést vagy a frissítést.
-3. Töltsd újra a már megnyitott Árukereső-termékoldalakat.
+Ha a [Tampermonkey](https://www.tampermonkey.net/) már fut a böngésződben, kattints a fenti zöld gombra. A megnyíló Tampermonkey-ablakban erősítsd meg a telepítést vagy a frissítést, majd töltsd újra a megnyitott termékoldalakat.
 
-### Ha a „Script Installation” köztes oldalon maradsz
-
-Először nézd meg a Tampermonkey vezérlőpultján, hogy szerepel-e már az **Árukereső - Egyetlen ajánlatlista** az engedélyezett scriptek között. Ha az 1.2.0 vagy újabb verzió már ott van, zárd be a köztes lapot és frissítsd a termékoldalt.
-
-**Telepítés URL-ről** - A Tampermonkey vezérlőpultján nyisd meg a **Segédprogramok / Utilities** lapot. Az **Install from URL** mezőbe másold az alábbi címet, majd indítsd el és erősítsd meg a telepítést.
-
-```text
-https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/main/Arukereso-EgyLista.user.js
-```
-
-**Kézi telepítés** - Nyisd meg a [GitHub forráskódot](./Arukereso-EgyLista.user.js), és másold ki a teljes fájlt a **Copy raw file** gombbal. A Tampermonkey szerkesztőjében nyisd meg a korábbi példányt, vagy hozz létre új scriptet. Cseréld le a teljes tartalmat, mentsd el, majd töltsd újra a termékoldalt. Csak egy példány maradjon engedélyezve.
-
-Chrome-ban ellenőrizd a bővítmény adatlapján a felhasználói szkriptek engedélyezését is. [Tampermonkey útmutató](https://www.tampermonkey.net/faq.php?ext=dhdg&q=Q209)
+> **Ha a „Script Installation” oldalon ragadsz**, frissítsd a Tampermonkey bővítményt. Az 5.6.6242-es verzióban jelent meg a köztes oldalt kihagyó telepítés. A bővítmény beállításaiban válaszd az **Inline** vagy az **Auto** telepítési módot, ha elérhető, majd [kattints újra a telepítéshez](https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/refs/heads/main/Arukereso-EgyLista.user.js). [Hibajegy](https://github.com/Tampermonkey/tampermonkey/issues/2863) · [Verziótörténet](https://www.tampermonkey.net/changelog.php?locale=en&more=true&show=firb)
 
 ## A rendezés megjegyzése
 
