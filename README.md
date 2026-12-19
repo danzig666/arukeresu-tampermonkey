@@ -12,6 +12,13 @@ Ha a [Tampermonkey](https://www.tampermonkey.net/) már fut a böngésződben, k
 
 > **Ha a „Script Installation” oldalon ragadsz**, frissítsd a Tampermonkey bővítményt. Az 5.6.6242-es verzióban jelent meg a köztes oldalt kihagyó telepítés. A bővítmény beállításaiban válaszd az **Inline** vagy az **Auto** telepítési módot, ha elérhető, majd [kattints újra a telepítéshez](https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/refs/heads/main/Arukereso-EgyLista.user.js). [Hibajegy](https://github.com/Tampermonkey/tampermonkey/issues/2863) · [Verziótörténet](https://www.tampermonkey.net/changelog.php?locale=en&more=true&show=firb)
 
+## Mobilos ellenőrzés az 1.3.0 verziótól
+
+A termékoldal jobb alsó sarkában az **Egy lista** gomb mutatja a felismert ajánlatok számát és a rendezési módot. Koppints rá az ár vagy a szállítással számolt összeg szerinti rendezéshez. Az × a következő újratöltésig elrejti a jelzést.
+
+- **0 ajánlat** esetén nyisd meg a Boltok és árak részt, majd a gombon belül az Újrakeresést. Ha továbbra is nulla, az állapotpanel számai segítenek a hiba azonosításában.
+- **Ha a jelzés hiányzik**, ellenőrizd a telepített verziót, a Tampermonkey webhely-hozzáférését és a [felhasználói szkriptek futtatási engedélyét](https://www.tampermonkey.net/faq.php?ext=dhdg&q=Q209). Ezután nyisd meg új lapon a terméket.
+
 ## A rendezés megjegyzése
 
 Az 1.2.0 verziótól a script minden választáskor elmenti a rendezési módot a Tampermonkey tárhelyére. A következő termékoldalon automatikusan alkalmazza, másik Árukereső-aldomainen is. Az **Ár szállítással együtt** beállítás is megmarad. A változtatáshoz elég másik rendezést választani.
