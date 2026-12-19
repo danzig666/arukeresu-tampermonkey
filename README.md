@@ -1,6 +1,6 @@
 # Árukereső - Egyetlen ajánlatlista
 
-Az Árukereső termékoldalain egyetlen listában láthatod a kiemelt, a helyben megvásárolható és a többi bolti ajánlatot. A kiemelés nem ad előnyt a rendezésben. Az ismétlődő ajánlat csak egyszer jelenik meg.
+Az Árukereső termékoldalain egyetlen listában láthatod a raktáron lévő ajánlatokat. Minden kártya első sorában a szállítással számolt végösszeg jelenik meg, bármelyik rendezést választod. A kiemelés nem ad előnyt a rendezésben. Az ismétlődő ajánlat csak egyszer jelenik meg.
 
 [![Telepítés vagy frissítés Tampermonkey-val](https://img.shields.io/badge/Tampermonkey-Telep%C3%ADt%C3%A9s_vagy_friss%C3%ADt%C3%A9s-146c43?style=for-the-badge)](https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/refs/heads/main/Arukereso-EgyLista.user.js)
 
@@ -14,7 +14,7 @@ Ha a [Tampermonkey](https://www.tampermonkey.net/) már fut a böngésződben, k
 
 ## Mobilos ellenőrzés az 1.3.0 verziótól
 
-Az 1.3.1 verziótól a lista felett az **Egy lista** gomb mutatja a felismert ajánlatok számát és a rendezési módot. Az **Ár + szállítás** gombbal válthatsz a végösszeg szerinti rendezésre. Mobilon a kártyák az eredeti helyükön maradnak az oldal HTML-jében, a képernyőn a kiválasztott sorrendben jelennek meg. Az × a következő újratöltésig elrejti a jelzést.
+Az 1.3.1 verziótól a lista felett az **Egy lista** gomb mutatja az egyedi, raktáron lévő ajánlatok számát és a rendezési módot. Az **Ár + szállítás** gombbal válthatsz a végösszeg szerinti rendezésre. Mobilon a kártyák az eredeti helyükön maradnak az oldal HTML-jében, a képernyőn a kiválasztott sorrendben jelennek meg. Az × a következő újratöltésig elrejti a jelzést.
 
 - **0 ajánlat** esetén nyisd meg a Boltok és árak részt, majd a gombon belül az Újrakeresést. Ha továbbra is nulla, az állapotpanel számai segítenek a hiba azonosításában.
 - **Ha a jelzés hiányzik**, ellenőrizd a telepített verziót, a Tampermonkey webhely-hozzáférését és a [felhasználói szkriptek futtatási engedélyét](https://www.tampermonkey.net/faq.php?ext=dhdg&q=Q209). Ezután nyisd meg új lapon a terméket.
@@ -24,6 +24,12 @@ Az 1.3.1 verziótól a lista felett az **Egy lista** gomb mutatja a felismert aj
 Az 1.2.0 verziótól a script minden választáskor elmenti a rendezési módot a Tampermonkey tárhelyére. A következő termékoldalon automatikusan alkalmazza, másik Árukereső-aldomainen is. Az **Ár szállítással együtt** beállítás is megmarad. A változtatáshoz elég másik rendezést választani.
 
 A script csak a módot menti. Távolság szerinti rendezésnél az oldal külön kérheti a kiindulási helyet. Frissítéskor a Tampermonkey kérheti a két új tárhelyművelet (`GM_getValue`, `GM_setValue`) engedélyezését.
+
+## Készlet és számláló
+
+Az 1.4.0 verziótól a lista csak az egyértelműen raktáron lévő ajánlatokat mutatja. A várható szállítási idő önmagában nem igazolja a készletet. A script az ajánlat azonosítóját, illetve a bolt és az ár egyezését használja a másolatok felismeréséhez. Az azonos árú, különböző boltok megmaradnak.
+
+A gomb a szűrés utáni darabszámot jelzi. Koppints rá a betöltött sorok, az egyedi ajánlatok és a készleten lévő ajánlatok számához.
 
 ## Rendezés
 
