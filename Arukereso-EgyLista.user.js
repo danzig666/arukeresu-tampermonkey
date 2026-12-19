@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Árukereső - Egyetlen ajánlatlista
 // @namespace    local.arukereso.egylista
-// @version      1.5.1
+// @version      1.6.0
 // @homepageURL  https://github.com/danzig666/arukeresu-tampermonkey
 // @downloadURL  https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/main/Arukereso-EgyLista.user.js
 // @updateURL    https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/main/Arukereso-EgyLista.user.js
@@ -9,6 +9,8 @@
 // @match        https://*.arukereso.hu/*
 // @grant        GM_getValue
 // @grant        GM_setValue
+// @grant        GM_xmlhttpRequest
+// @connect      self
 // @sandbox      DOM
 // @run-at       document-end
 // @noframes
@@ -19,7 +21,7 @@
   const txt = e => (e?.textContent || '').replace(/\s+/g,' ').trim();
   const number = s => Number(String(s).replace(/\s/g,'').replace(',','.'));
 
-  const version='1.5.1';
+  const version='1.6.0';
   const product=()=>/-p\d+(?:\/|$)/i.test(document.location?.pathname||'') ||
     document.querySelector('#offer-list,.product-page-top,[itemtype$="/Product"]');
   const totalsActive=message=>message.includes('Ár + szállítás');
@@ -54,7 +56,7 @@
         btn.onclick=()=>{choose(id);panel.hidden=true;run();};
       }
       const retry=make('button','Újrakeresés',panel);
-      retry.onclick=()=>run();
+      retry.onclick=()=>{lookup={path:'',state:'idle',offers:[]};run();};
       const bar=make('footer','');
       counter=make('button','Egy lista',bar);
       counter.onclick=()=>{panel.hidden=!panel.hidden;};
@@ -221,21 +223,113 @@
       if(!count.has(el) && !el.closest('[data-ak-card]'))el.setAttribute('data-ak-tail','');
   }
 
-  function shipping(row) {
-    const info=row.querySelector('.delivery-info');
-    const field=row.querySelector('[data-title^="Szállítási költség"],.delivery-cost,.shipping-cost');
-    const rate=row.querySelector('[itemprop="shippingRate"] [itemprop="value"],[itemprop="shippingRate"][content],[data-shipping-cost],[data-delivery-cost]');
-    const amount=rate?.dataset.shippingCost ?? rate?.dataset.deliveryCost ?? rate?.getAttribute('content');
-    const text=[txt(field),txt(info),txt(row.querySelector('[itemprop="shippingRate"]')),txt(row)].join(' ');
-    if(/Ft\s*-?tól|felett|fölött|feltétel/i.test(text)) return Infinity;
-    if(amount && /^\d+(?:[.,]\d+)?$/.test(amount))return number(amount);
-    const fee=text.match(/\+\s*([\d .]+)\s*Ft/i) ||
-      text.match(/([\d .]+)\s*Ft\s*szállítási díj/i) ||
-      text.match(/(?:szállítási (?:díj|költség)|házhozszállítás)\s*:?\s*([\d .]+)\s*Ft/i) ||
-      (field && txt(field).match(/^([\d .]+)\s*Ft/i));
-    if(fee && /\d/.test(fee[1])) return number(fee[1].replace(/\./g,''));
-    if(/ingyenes\s*(?:házhoz|ki)?szállítás|szállítás\s*:?\s*ingyenes|díjmentes (?:ki|házhoz)?szállítás/i.test(text)) return 0;
+  const feeField='.delivery-cost,.shipping-cost,.delivery-price,.shipping-price,[itemprop="shippingRate"],[data-title^="Szállítási költség"],[data-title^="Szállítási díj"],[title^="Szállítási díj"]';
+  const feeAttrs=['data-shipping-cost','data-shipping-price','data-shipping-fee','data-delivery-cost','data-delivery-price','data-delivery-fee'];
+  const normalizeFee=t=>String(t||'').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;|&#xA0;/gi,' ').replace(/[\s\u200b]+/g,' ').trim();
+  function readFee(value,explicit=false){
+    const t=normalizeFee(value);
+    if(!t || /(?:Ft|HUF)\s*[-–]?\s*(?:tól|től)|felett|fölött|feltétel|minimum|személyes átvétel/i.test(t))return Infinity;
+    if(/(?:ingyenes|díjmentes)\s*(?:házhoz|ki)?szállítás|szállítás(?:i díj)?\s*:?\s*(?:ingyenes|díjmentes)/i.test(t))return 0;
+    const match=t.match(/\+\s*(\d[\d .]*)\s*(?:Ft|HUF)/i) ||
+      t.match(/(\d[\d .]*)\s*(?:Ft|HUF)\s*(?:(?:ki)?szállítási (?:díj|költség)|postaköltség)/i) ||
+      t.match(/(?:szállítás(?:i (?:díj|költség))?|postaköltség)\s*:?\s*(\d[\d .]*)\s*(?:Ft|HUF)/i) ||
+      (explicit && t.match(/^\+?\s*(\d[\d .]*)(?:[,.]00)?\s*(?:Ft|HUF)?$/i));
+    if(!match)return Infinity;
+    const n=number(match[1].trim().replace(/[.,]00$/,'').replace(/\./g,''));
+    return Number.isFinite(n)?n:Infinity;
+  }
+
+  function shipping(row){
+    // A feltételes akciók szövege ne érvénytelenítse egy másik mező pontos díját.
+    const areas=[row];
+    let parent=row.parentElement;
+    for(let i=0;i<3 && parent && !parent.matches('[data-ak-root],#offer-list,[id^="offer-block-"],body');i++,parent=parent.parentElement){
+      if(parent.querySelectorAll('.optoffer,[itemtype$="/Offer"],[itemprop="price"]').length>2 ||
+         parent.querySelectorAll('.optoffer').length>1 || parent.querySelectorAll('[itemprop="price"]').length>1 ||
+         parent.querySelector('[data-ak-note],#ak-single-status'))break;
+      areas.push(parent);
+    }
+    for(const area of areas){
+      const attrs=feeAttrs.map(k=>'['+k+']').join(',');
+      for(const field of [area,...all(area,attrs+',[itemprop="shippingRate"] [itemprop="value"],[itemprop="shippingRate"][content]')]){
+        for(const key of feeAttrs){
+          if(!field.hasAttribute(key))continue;
+          const fee=readFee(field.getAttribute(key),true);
+          if(isFinite(fee))return fee;
+        }
+        if(field.closest('[itemprop="shippingRate"]')){
+          const fee=readFee(field.getAttribute('content')||txt(field),true);
+          if(isFinite(fee))return fee;
+        }
+      }
+      for(const el of all(area,feeField+',.delivery-info>*,.delivery-info,[data-content],[aria-label],[title],[data-original-title]')){
+        if(el.closest('[data-ak-note],#ak-single-status'))continue;
+        const explicit=el.matches(feeField);
+        for(const t of [txt(el),el.dataset.content,el.dataset.originalTitle,el.title,el.getAttribute('aria-label')]){
+          const fee=readFee(t,explicit);
+          if(isFinite(fee))return fee;
+        }
+      }
+      const fee=readFee(txt(area));
+      if(isFinite(fee))return fee;
+    }
     return Infinity;
+  }
+
+  // Az eredeti, látható kártyaszöveg megfigyelése még a szűrés és a rendezés előtt.
+  const baseline=new WeakMap();
+  function inspectOriginal(nodes){
+    for(const n of nodes){
+      if(baseline.has(n) || !n.getClientRects?.().length)continue;
+      const lines=(n.innerText||'').split('\n');
+      baseline.set(n,lines.some(line=>Number.isFinite(readFee(line))));
+    }
+  }
+
+  let lookup={path:'',state:'idle',offers:[]};
+  function fetchFees(items,nodes){
+    const path=document.location?.pathname||'';
+    if(lookup.path!==path)lookup={path,state:'idle',offers:[]};
+    const mobile=window.matchMedia?.('(pointer:coarse), (max-width: 767px)').matches ||
+      window.navigator?.maxTouchPoints>0 || nodes.some(n=>n.matches('.device-mobile'));
+    if(!mobile || !items.length || !/-p\d+\/?$/i.test(path) || items.every(x=>Number.isFinite(x.fee)))return;
+    if(lookup.state==='idle' && !items.some(x=>Number.isFinite(x.fee)) && typeof GM_xmlhttpRequest==='function'){
+      const task=lookup;
+      task.state='loading';
+      const finish=(state,offers=[])=>{
+        if(lookup!==task || task.state!=='loading')return;
+        task.offers=offers;task.state=state;schedule();
+      };
+      const fail=()=>finish('failed');
+      try{
+        const url=document.location.origin+path;
+        GM_xmlhttpRequest({
+          url,method:'GET',anonymous:true,redirect:'error',timeout:12000,
+          headers:{'User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36'},
+          onerror:fail,ontimeout:fail,onabort:fail,
+          onload:res=>{
+            try{
+              if(res.status!==200 || (res.finalUrl && res.finalUrl!==url))return fail();
+              // A válasz kizárólag leválasztott sablonba kerül, a tartalma nem fut le.
+              const template=document.createElement('template');
+              template.innerHTML=res.responseText;
+              const offers=all(template.content,'#offer-list .optoffer').map(parse)
+                .filter(x=>Number.isFinite(x.fee) && Number.isFinite(x.price))
+                .map(({keys,price,fee})=>({keys,price,fee}));
+              finish(offers.length?'ready':'empty',offers);
+            }catch{fail();}
+          }
+        });
+        setTimeout(fail,15000);
+      }catch{fail();}
+    }
+    for(const x of items){
+      if(Number.isFinite(x.fee))continue;
+      const matches=lookup.offers.filter(y=>Math.round(x.price)===Math.round(y.price) &&
+        x.keys.some(key=>y.keys.includes(key) && !key.startsWith('logo:')));
+      const fees=new Set(matches.map(y=>y.fee));
+      if(fees.size===1){x.fee=matches[0].fee;x.fromDesktop=true;}
+    }
   }
 
   // Minden újrarendezéskor csak az eredeti, egyedi, raktáron lévő ajánlatokból számolunk.
@@ -257,8 +351,10 @@
       !known?'Termékár':x.estimated?'Becsült végösszeg':'Szállítással';
     const value=Number.isFinite(base)?ft(known?x.total:base):'';
     const details=[];
+    if(x.fromDesktop)details.push('Szállítás az asztali nézetből: '+ft(x.fee));
     if(x.estimated)details.push('Becsült szállítás: '+ft(stats.average)+' ('+stats.count+' ismert díj alapján)');
-    if(stats.average===null)details.push(stats.single?'A szállítási díj nem becsülhető.':'Egyik ajánlatnál sincs szállítási díj megadva, nincs becslés.');
+    if(stats.average===null && lookup.state==='loading')details.push('Szállítási díjak ellenőrzése…');
+    else if(stats.average===null)details.push(stats.single?'A szállítási díj nem becsülhető.':'Nem sikerült szállítási díjat kiolvasni, nincs becslés.');
     if(stats.single)details.push('Csak egy ajánlat van raktáron.');
     el.className='ak-final'+(x.estimated || !known?' unknown':'');
     const parts=[['ak-caption',label],['ak-sum',value],['ak-extra',details.join(' ')]];
@@ -356,6 +452,7 @@
       return;
     }
     const {root,nodes}=data;
+    inspectOriginal(nodes);
     install(root);
     const current = root.querySelector('#orderby-container .selected [data-akorderby], #orderby-container option:checked');
     const nativeMode=current?.dataset.akorderby ?? current?.value;
@@ -393,6 +490,8 @@
     const kept=new Set(items);
     // Egységes szerveroldali sorrend esetén az értékelés és távolság pontosabb lehet a kijelzett értéknél.
     const byPrice = (a,b)=>a.price-b.price;
+    const localCount=items.filter(x=>Number.isFinite(x.fee)).length;
+    fetchFees(items,nodes);
     const stats=estimateShipping(items);
     // Holtversenyben a ténylegesen megadott díj élvez elsőbbséget.
     if (totals) items.sort((a,b)=>a.total-b.total || Number(a.estimated)-Number(b.estimated) || byPrice(a,b));
@@ -436,6 +535,12 @@
     const priced=items.filter(x=>Number.isFinite(x.price)).length;
     const modeName={'0':'Ár','1':'Értékelés','2':'Készlet','3':'Távolság','total':'Ár + szállítás'}[mode]||'Ár';
     detail=rows.length+' sor · '+buckets.size+' egyedi · '+items.length+' raktáron · '+priced+' felismert ár · '+stats.count+' ismert díj · '+items.filter(x=>x.estimated).length+' becslés'+(stats.average===null?'':' · Átlag: '+format.format(stats.average)+' Ft');
+    const checked=nodes.filter(n=>baseline.has(n));
+    const visibleFees=checked.filter(n=>baseline.get(n)).length;
+    detail+=' · Eredeti kártyaszövegben felismert díjak: '+visibleFees+'/'+checked.length+
+      ' · Helyi díjak a szűrt listán: '+localCount+' · Asztali nézetből átvéve: '+items.filter(x=>x.fromDesktop).length;
+    if(lookup.state==='failed')detail+=' · Az asztali nézet lekérése sikertelen.';
+    if(lookup.state==='empty')detail+=' · A második lekérésben sem találtam díjakat.';
     status(items.length+' raktáron · '+modeName,priced!==items.length);
     for (const link of all(root,'[data-akorderby="0"],#order-dropdown,option')) {
       for (const n of link.childNodes) if(n.nodeType===3)
@@ -448,7 +553,7 @@
     try { merge(); }
     catch(err){lastError=String(err).slice(0,160);status('hiba',true);console.error(err);}
     finally { obs.observe(document.body || document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,
-      attributeFilter:['class','content','selected','aria-selected','href','data-title','data-price','data-akjsid','data-offer-id','data-shipping-cost','data-delivery-cost']}); }
+      attributeFilter:['class','content','selected','aria-selected','href','data-title','data-price','data-akjsid','data-offer-id','aria-label','data-content','title',...feeAttrs]}); }
   }
   function schedule(){
     if (!timer) timer=setTimeout(()=>{timer=0;run();},90);
