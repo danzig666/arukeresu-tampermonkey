@@ -39,6 +39,12 @@ A **Boltok és árak** résznél nyisd meg a **Rendezés** menüt.
 - **Ár szállítással együtt** - összeadja a termék árát és a megadott vagy becsült szállítási díjat. Az eredmény minden ajánlat mellett megjelenik. Mobilon külön gombbal is bekapcsolhatod.
 - Az eredeti értékelési, készlet- és távolsági rendezés továbbra is elérhető. Külön blokkok összevonásakor a script az oldalon elérhető adatokból számol, ezért ezek a sorrendek közelítőek lehetnek.
 
+## Szállítási díjak mobilon
+
+Az 1.6.0 verzió a kártyákhoz tartozó díjmezőket és a szállítási részleteket is ellenőrzi. Ha a raktáron lévő ajánlatok egyikénél sem talál díjat mobilon, egyszer megpróbálja lekérni ugyanennek a terméknek az asztali nézetét. A Tampermonkey ehhez kérheti a `GM_xmlhttpRequest` engedélyt. A kérés kizárólag az aktuális Árukereső-domainre megy, sütik és URL-paraméterek nélkül.
+
+A script azonos ár és egyező ajánlat- vagy boltazonosító, illetve boltnév alapján párosít. Az átvett díj forrását a végösszeg alatt jelzi. Ha a böngésző ismét mobilnézetet kap, vagy a lekérés nem sikerül, az **Egy lista** panelen láthatod az eredményt. Az **Újrakeresés** újraindítja a lekérést.
+
 ## Mi történik, ha hiányzik a szállítási díj?
 
 Az 1.5.0 verzió a raktáron lévő, egyedi ajánlatok ismert szállítási díjait átlagolja, majd egész forintra kerekít. A kifejezetten ingyenes szállítás 0 Ft-tal szerepel az átlagban. Egyetlen ismert díj esetén az az érték lesz a becslés alapja. A becsült díjak nem kerülnek vissza az átlagba.
@@ -52,10 +58,10 @@ A kártya első sorában a **Becsült végösszeg** felirat mellett látszik a b
 | 5 260 Ft | 1 100 Ft | 6 360 Ft |
 | 4 430 Ft | 1 910 Ft | 6 340 Ft |
 
-A példában a három ismert díj átlaga 1 500 Ft. Ha csak egy ajánlat van raktáron, a kártya ezt külön jelzi. Ha egyik boltnál sincs megadott díj, a script jelzi, hogy nem tud becsülni, és a termékárat mutatja. Ilyenkor az **Ár + szállítás** mód is termékár szerint rendez.
+A példában a három ismert díj átlaga 1 500 Ft. Ha csak egy ajánlat van raktáron, a kártya ezt külön jelzi. Ha egyik boltnál sem sikerül díjat kiolvasni, a script jelzi, hogy nem tud becsülni, és a termékárat mutatja. Ilyenkor az **Ár + szállítás** mód is termékár szerint rendez.
 
 ## Hatókör és frissítések
 
 A script a termékoldalra már betöltött ajánlatokat rendezi, és az oldal változásakor újraszámolja a sorrendet. A kategórialistákat nem módosítja. A tényleges díj függhet a címtől, az átvételi módtól és a kosár tartalmától. Rendelés előtt ellenőrizd a bolt végösszegét.
 
-A számítás helyben, a böngészőben történik. A script nem küld adatot külső szolgáltatásnak. A Tampermonkey a saját frissítési beállításai szerint a GitHub `main` ágáról ellenőrizheti az új verziókat.
+A számítás helyben, a böngészőben történik. A díjak ellenőrzéséhez csak az Árukeresőt használja. A Tampermonkey a saját frissítési beállításai szerint a GitHub `main` ágáról ellenőrizheti az új verziókat.
