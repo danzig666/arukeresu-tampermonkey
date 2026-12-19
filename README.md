@@ -36,21 +36,23 @@ A gomb a szűrés utáni darabszámot jelzi. Koppints rá a betöltött sorok, a
 A **Boltok és árak** résznél nyisd meg a **Rendezés** menüt.
 
 - **Olcsók elöl** - a termék ára alapján rendez.
-- **Ár szállítással együtt** - összeadja a termék árát és a feltüntetett szállítási díjat. Az eredmény minden ajánlat mellett megjelenik. Mobilon külön gombbal is bekapcsolhatod.
+- **Ár szállítással együtt** - összeadja a termék árát és a megadott vagy becsült szállítási díjat. Az eredmény minden ajánlat mellett megjelenik. Mobilon külön gombbal is bekapcsolhatod.
 - Az eredeti értékelési, készlet- és távolsági rendezés továbbra is elérhető. Külön blokkok összevonásakor a script az oldalon elérhető adatokból számol, ezért ezek a sorrendek közelítőek lehetnek.
 
 ## Mi történik, ha hiányzik a szállítási díj?
 
-A script a termék árát alsó határként használja. Az ilyen ajánlat a közös listában marad, és külön jelzést kap. Azonos összegnél az ismert végösszeg kerül előre.
+Az 1.5.0 verzió a raktáron lévő, egyedi ajánlatok ismert szállítási díjait átlagolja, majd egész forintra kerekít. A kifejezetten ingyenes szállítás 0 Ft-tal szerepel az átlagban. Egyetlen ismert díj esetén az az érték lesz a becslés alapja. A becsült díjak nem kerülnek vissza az átlagba.
 
-| Termékár | Szállítás | Rendezés szállítással |
+A kártya első sorában a **Becsült végösszeg** felirat mellett látszik a becsült szállítási díj és a számításhoz használt díjak száma. Az **Ár + szállítás** rendezés ezt a végösszeget használja. Azonos összegnél a megadott díjú ajánlat kerül előre.
+
+| Termékár | Szállítás | Végösszeg |
 | ---: | ---: | ---: |
-| 3 900 Ft | ismeretlen | legalább 3 900 Ft |
+| 3 900 Ft | nincs megadva | kb. 5 400 Ft |
 | 4 790 Ft | 1 490 Ft | 6 280 Ft |
 | 5 260 Ft | 1 100 Ft | 6 360 Ft |
-| 4 430 Ft | 1 990 Ft | 6 420 Ft |
+| 4 430 Ft | 1 910 Ft | 6 340 Ft |
 
-A példában az első ajánlat **2 380 Ft alatti szállítással** olcsóbb a legjobb ismert végösszegnél. A script ezt a határt is kiírja. A kifejezetten ingyenes szállítás 0 Ft-tal számít.
+A példában a három ismert díj átlaga 1 500 Ft. Ha csak egy ajánlat van raktáron, a kártya ezt külön jelzi. Ha egyik boltnál sincs megadott díj, a script jelzi, hogy nem tud becsülni, és a termékárat mutatja. Ilyenkor az **Ár + szállítás** mód is termékár szerint rendez.
 
 ## Hatókör és frissítések
 
