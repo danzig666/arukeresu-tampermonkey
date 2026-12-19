@@ -8,19 +8,13 @@
 
 ## Előtte és utána
 
-A két kép ugyanannak a Bluetooth-adapternek az ajánlatait mutatja. Az árak a képernyőképek készítésekor érvényesek.
+A [TP-Link UB500 PLUS](https://bluetooth-adapter.arukereso.hu/tp-link/ub500-plus-p1126653598/) asztali termékoldalának ugyanaz a része látható mindkét képen. Kattints a képekre a nagyításhoz.
 
-### Előtte - az eredeti mobilnézet
+| Előtte - eredeti sorrend | Utána - ár szállítással együtt |
+| :---: | :---: |
+| [![Az Árukereső kiemelt ajánlatai között és a következő blokkban is szerepel a Tutitinta](docs/elotte.jpg)](docs/elotte.jpg) | [![Az egyesített lista első három ajánlata 6 280, 6 360 és 6 420 forintos végösszeggel](docs/utana.jpg)](docs/utana.jpg) |
 
-A Tutitinta **5 260 Ft-os** ajánlata kétszer szerepel. Először a kiemelt boltok között, majd az Árukeresőn megvásárolható ajánlatoknál. A kártyákon a szállítási díj nem látszik.
-
-<a href="docs/elotte.webp"><img src="docs/elotte.webp" width="360" alt="A TP-Link UB500 PLUS eredeti mobilos listája a kétszer megjelenő Tutitinta-ajánlattal"></a>
-
-### Utána - rendezés szállítással, asztali nézetben
-
-A 14 sorból 13 egyedi ajánlat maradt, közülük 6 volt raktáron. A kép az első hármat mutatja. A Tutitinta egyszer szerepel, **6 360 Ft** végösszeggel.
-
-[![A szállítással rendezett lista első három ajánlata 6 280, 6 360 és 6 420 forintos végösszeggel](docs/utana.jpg)](docs/utana.jpg)
+Balra a Tutitinta **5 260 Ft-os** ajánlata kétszer szerepel. Jobbra a script kiszűrte az ismétlést, és a 13 egyedi ajánlatból csak a 6 raktáron lévőt tartotta meg. A képen a három legolcsóbb látható, szállítással együtt.
 
 | Bolt | Termékár | Szállítás | Végösszeg |
 | --- | ---: | ---: | ---: |
@@ -66,11 +60,7 @@ A script megjegyzi az utolsó rendezést az Árukereső különböző termékold
 
 A tényleges díj függhet a címtől, a szállítási módtól és a kosár tartalmától. Rendelés előtt ellenőrizd a bolt végösszegét.
 
-## Mobilos példa és engedélyek
-
-Az alábbi képen egy [Gigabyte RTX 5060 Ti](https://www.arukereso.hu/videokartya-c3142/gigabyte/geforce-rtx-5060-ti-windforce-max-oc-16gb-gddr7-128bit-gv-n506twf2max-oc-16gd-p1233213814/) ajánlatai látszanak androidos Vivaldiban. A 11 raktáron lévő ajánlatból 9-hez sikerült díjat párosítani. A másik kettőnél a script **809 Ft** átlagos szállítással számolt.
-
-<a href="docs/mobil.webp"><img src="docs/mobil.webp" width="360" alt="Az Egy lista részletei Vivaldiban, 9 párosított díj és 2 becsült ajánlat"></a>
+## Mobilos működés és engedélyek
 
 - A `GM_getValue` és a `GM_setValue` a rendezési módot olvassa és menti a Tampermonkey tárhelyén.
 - Ha mobilon legalább egy díj hiányzik, a script a `GM_xmlhttpRequest` segítségével egyszer megpróbálja lekérni ugyanannak a terméknek az asztali nézetét. A kérés az aktuális Árukereső-domainre megy (`@connect self`), sütik és URL-paraméterek nélkül.
