@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Árukereső - Egyetlen ajánlatlista
 // @namespace    local.arukereso.egylista
-// @version      1.2.0
+// @version      1.2.1
 // @homepageURL  https://github.com/danzig666/arukeresu-tampermonkey
 // @downloadURL  https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/main/Arukereso-EgyLista.user.js
 // @updateURL    https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/main/Arukereso-EgyLista.user.js
@@ -68,7 +68,9 @@
     '#orderby-container.ak-total-on li.selected:not(.ak-choice)>a{background:transparent;color:inherit;font-weight:normal}'+
     '#orderby-container.ak-total-on .ak-choice>a{font-weight:bold;color:#126447}'+
     '#orderby-container.ak-total-on #order-dropdown:after{content:" · Ár + szállítás"}'+
-    '#offer-list .ak-mobile{display:none}@media(max-width:767px){#offer-list .ak-mobile{display:block;margin:8px 0;padding:7px}}';
+    'html[data-ak-merged] .product-page-top .featured-offers-top{display:none!important}'+
+    '#offer-list .ak-mobile{display:inline-block;margin:8px 0;padding:8px 12px;white-space:normal;max-width:100%;height:auto;cursor:pointer}'+
+    '#offer-list .ak-mobile[aria-pressed=true]{background:#126447;color:white}';
 
   function install(root) {
     const box = root.querySelector('#orderby-container');
@@ -109,7 +111,7 @@
       text.match(/(?:szállítási (?:díj|költség)|házhozszállítás)\s*:?\s*([\d .]+)\s*Ft/i) ||
       (field && text.match(/^([\d .]+)\s*Ft/i));
     if(fee && /\d/.test(fee[1])) return number(fee[1].replace(/\./g,''));
-    if(/ingyenes\s*(?:házhoz)?szállítás|szállítás\s*:?\s*ingyenes|díjmentes szállítás/i.test(text)) return 0;
+    if(/ingyenes\s*(?:házhoz|ki)?szállítás|szállítás\s*:?\s*ingyenes|díjmentes (?:ki|házhoz)?szállítás/i.test(text)) return 0;
     return Infinity;
   }
 
@@ -149,14 +151,18 @@
     const stars = row.querySelector('.review-stars');
     const rating = number(row.querySelector('[itemprop="ratingValue"]')?.getAttribute('content')) ||
       (stars && all(stars,'.star').reduce((n,s)=>n+(/half/i.test(s.className)?0.5:/empty|outline|inactive/i.test(s.className)?0:1),0)) || 0;
-    const unit = row.closest('.offer-wrap') || row;
+    const wrap=row.closest('.offer-wrap');
+    const unit=wrap && wrap.querySelectorAll('.optoffer').length===1 && !wrap.contains(row.closest('[id^="offer-block-"]')) ? wrap : row;
     return {row,unit,key,price,stock,distance,rating,total:Math.round(price)+shipping(row)};
   }
 
   let timer;
   function merge() {
     const root = document.querySelector('#offer-list');
-    if (!root) return;
+    if (!root || !root.querySelector('.optoffer')) {
+      document.documentElement.removeAttribute('data-ak-merged');
+      return;
+    }
     install(root);
     const current = root.querySelector('#orderby-container .selected [data-akorderby], #orderby-container option:checked');
     const nativeMode=current?.dataset.akorderby ?? current?.value;
@@ -190,6 +196,7 @@
     items.forEach(x=>showTotal(x,best));
     root.setAttribute('data-single-list','');
     root.dataset.singleMode=mode;
+    document.documentElement.setAttribute('data-ak-merged','');
     for (const x of rows) x.unit.toggleAttribute('data-single-copy',seen.get(x.key)!==x);
     // Az eredeti elemekkel együtt a kattintáskezelők és az ajánlatok hivatkozásai is megmaradnak.
     const visible = rows.filter(x=>seen.get(x.key)===x);
