@@ -12,7 +12,25 @@ Az Árukereső termékoldalain egyetlen listában láthatod a kiemelt, a helyben
 2. Kattints a **[Közvetlen telepítés](https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/main/Arukereso-EgyLista.user.js)** linkre, majd a Tampermonkey ablakában erősítsd meg a telepítést vagy a frissítést.
 3. Töltsd újra a már megnyitott Árukereső-termékoldalakat.
 
-Ha a böngésző a forráskódot mutatja, másold be a [script közvetlen címét](https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/main/Arukereso-EgyLista.user.js) a Tampermonkey vezérlőpultján a **Segédprogramok / Telepítés URL-ről** mezőbe. Ha korábban kézzel telepítetted, ellenőrizd, hogy csak egy példány fusson.
+### Ha a „Script Installation” köztes oldalon maradsz
+
+Először nézd meg a Tampermonkey vezérlőpultján, hogy szerepel-e már az **Árukereső - Egyetlen ajánlatlista** az engedélyezett scriptek között. Ha az 1.2.0 vagy újabb verzió már ott van, zárd be a köztes lapot és frissítsd a termékoldalt.
+
+**Telepítés URL-ről** - A Tampermonkey vezérlőpultján nyisd meg a **Segédprogramok / Utilities** lapot. Az **Install from URL** mezőbe másold az alábbi címet, majd indítsd el és erősítsd meg a telepítést.
+
+```text
+https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/main/Arukereso-EgyLista.user.js
+```
+
+**Kézi telepítés** - Nyisd meg a [GitHub forráskódot](./Arukereso-EgyLista.user.js), és másold ki a teljes fájlt a **Copy raw file** gombbal. A Tampermonkey szerkesztőjében nyisd meg a korábbi példányt, vagy hozz létre új scriptet. Cseréld le a teljes tartalmat, mentsd el, majd töltsd újra a termékoldalt. Csak egy példány maradjon engedélyezve.
+
+Chrome-ban ellenőrizd a bővítmény adatlapján a felhasználói szkriptek engedélyezését is. [Tampermonkey útmutató](https://www.tampermonkey.net/faq.php?ext=dhdg&q=Q209)
+
+## A rendezés megjegyzése
+
+Az 1.2.0 verziótól a script minden választáskor elmenti a rendezési módot a Tampermonkey tárhelyére. A következő termékoldalon automatikusan alkalmazza, másik Árukereső-aldomainen is. Az **Ár szállítással együtt** beállítás is megmarad. A változtatáshoz elég másik rendezést választani.
+
+A script csak a módot menti. Távolság szerinti rendezésnél az oldal külön kérheti a kiindulási helyet. Frissítéskor a Tampermonkey kérheti a két új tárhelyművelet (`GM_getValue`, `GM_setValue`) engedélyezését.
 
 ## Rendezés
 
