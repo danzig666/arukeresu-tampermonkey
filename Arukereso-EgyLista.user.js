@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Árukereső - Egyetlen ajánlatlista
 // @namespace    local.arukereso.egylista
-// @version      1.6.0
+// @version      1.6.1
 // @homepageURL  https://github.com/danzig666/arukeresu-tampermonkey
 // @downloadURL  https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/main/Arukereso-EgyLista.user.js
 // @updateURL    https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/main/Arukereso-EgyLista.user.js
@@ -21,7 +21,7 @@
   const txt = e => (e?.textContent || '').replace(/\s+/g,' ').trim();
   const number = s => Number(String(s).replace(/\s/g,'').replace(',','.'));
 
-  const version='1.6.0';
+  const version='1.6.1';
   const product=()=>/-p\d+(?:\/|$)/i.test(document.location?.pathname||'') ||
     document.querySelector('#offer-list,.product-page-top,[itemtype$="/Product"]');
   const totalsActive=message=>message.includes('Ár + szállítás');
@@ -229,14 +229,14 @@
   function readFee(value,explicit=false){
     const t=normalizeFee(value);
     if(!t || /(?:Ft|HUF)\s*[-–]?\s*(?:tól|től)|felett|fölött|feltétel|minimum|személyes átvétel/i.test(t))return Infinity;
-    if(/(?:ingyenes|díjmentes)\s*(?:házhoz|ki)?szállítás|szállítás(?:i díj)?\s*:?\s*(?:ingyenes|díjmentes)/i.test(t))return 0;
+
     const match=t.match(/\+\s*(\d[\d .]*)\s*(?:Ft|HUF)/i) ||
       t.match(/(\d[\d .]*)\s*(?:Ft|HUF)\s*(?:(?:ki)?szállítási (?:díj|költség)|postaköltség)/i) ||
       t.match(/(?:szállítás(?:i (?:díj|költség))?|postaköltség)\s*:?\s*(\d[\d .]*)\s*(?:Ft|HUF)/i) ||
       (explicit && t.match(/^\+?\s*(\d[\d .]*)(?:[,.]00)?\s*(?:Ft|HUF)?$/i));
     if(!match)return Infinity;
     const n=number(match[1].trim().replace(/[.,]00$/,'').replace(/\./g,''));
-    return Number.isFinite(n)?n:Infinity;
+    return Number.isFinite(n) && n>0?n:Infinity;
   }
 
   function shipping(row){
@@ -249,29 +249,43 @@
          parent.querySelector('[data-ak-note],#ak-single-status'))break;
       areas.push(parent);
     }
+    // A konkrét szállítási sor erősebb bizonyíték, mint egy adatmező vagy buboréksúgó.
+    const amounts=new Set();
+    let free=false;
+    for(const area of areas){
+      for(const field of all(area,feeField+',.delivery-info>*,.delivery-info,.shipping-info,.delivery-fee,.shipping-fee')){
+        if(field.closest('[data-ak-note],#ak-single-status,[hidden],script,template'))continue;
+        const t=normalizeFee(txt(field));
+        if(/személyes átvétel|átvevőpont|csomagautomata|csomagpont/i.test(t))continue;
+        const fee=readFee(t,field.matches(feeField));
+        if(Number.isFinite(fee))amounts.add(fee);
+        if(/^(?:(?:ingyenes|díjmentes)\s+(?:házhoz|ki)?szállítás|(?:házhoz|ki)?szállítás(?:i díj)?\s*:?\s*(?:ingyenes|díjmentes|0\s*(?:Ft|HUF))|\+?\s*0\s*(?:Ft|HUF)\s*szállítási (?:díj|költség))[.!]?$/i.test(t))free=true;
+      }
+    }
+    if(amounts.size)return amounts.size===1?[...amounts][0]:Infinity;
+    if(free)return 0;
     for(const area of areas){
       const attrs=feeAttrs.map(k=>'['+k+']').join(',');
       for(const field of [area,...all(area,attrs+',[itemprop="shippingRate"] [itemprop="value"],[itemprop="shippingRate"][content]')]){
         for(const key of feeAttrs){
           if(!field.hasAttribute(key))continue;
           const fee=readFee(field.getAttribute(key),true);
-          if(isFinite(fee))return fee;
+          if(Number.isFinite(fee))return fee;
         }
         if(field.closest('[itemprop="shippingRate"]')){
           const fee=readFee(field.getAttribute('content')||txt(field),true);
-          if(isFinite(fee))return fee;
+          if(Number.isFinite(fee))return fee;
         }
       }
-      for(const el of all(area,feeField+',.delivery-info>*,.delivery-info,[data-content],[aria-label],[title],[data-original-title]')){
-        if(el.closest('[data-ak-note],#ak-single-status'))continue;
-        const explicit=el.matches(feeField);
-        for(const t of [txt(el),el.dataset.content,el.dataset.originalTitle,el.title,el.getAttribute('aria-label')]){
-          const fee=readFee(t,explicit);
-          if(isFinite(fee))return fee;
+      for(const el of all(area,feeField+',[data-content],[aria-label],[title],[data-original-title]')){
+        if(el.closest('[data-ak-note],#ak-single-status,script,template'))continue;
+        for(const t of [el.dataset.content,el.dataset.originalTitle,el.title,el.getAttribute('aria-label')]){
+          const fee=readFee(t,el.matches(feeField));
+          if(Number.isFinite(fee))return fee;
         }
       }
       const fee=readFee(txt(area));
-      if(isFinite(fee))return fee;
+      if(Number.isFinite(fee))return fee;
     }
     return Infinity;
   }
@@ -293,7 +307,8 @@
     const mobile=window.matchMedia?.('(pointer:coarse), (max-width: 767px)').matches ||
       window.navigator?.maxTouchPoints>0 || nodes.some(n=>n.matches('.device-mobile'));
     if(!mobile || !items.length || !/-p\d+\/?$/i.test(path) || items.every(x=>Number.isFinite(x.fee)))return;
-    if(lookup.state==='idle' && !items.some(x=>Number.isFinite(x.fee)) && typeof GM_xmlhttpRequest==='function'){
+    if(lookup.state==='idle' && typeof GM_xmlhttpRequest!=='function'){lookup.state='unavailable';return;}
+    if(lookup.state==='idle'){
       const task=lookup;
       task.state='loading';
       const finish=(state,offers=[])=>{
@@ -304,16 +319,20 @@
       try{
         const url=document.location.origin+path;
         GM_xmlhttpRequest({
-          url,method:'GET',anonymous:true,redirect:'error',timeout:12000,
+          url,method:'GET',nocache:true,anonymous:true,redirect:'error',timeout:12000,
           headers:{'User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36'},
           onerror:fail,ontimeout:fail,onabort:fail,
           onload:res=>{
             try{
+              task.http=res.status;
               if(res.status!==200 || (res.finalUrl && res.finalUrl!==url))return fail();
               // A válasz kizárólag leválasztott sablonba kerül, a tartalma nem fut le.
               const template=document.createElement('template');
               template.innerHTML=res.responseText;
-              const offers=all(template.content,'#offer-list .optoffer').map(parse)
+              const rawRows=all(template.content,'#offer-list .optoffer');
+              task.rows=rawRows.length;
+              if(rawRows.length && rawRows.every(row=>row.matches('.device-mobile')))return finish('mobile');
+              const offers=rawRows.map(parse)
                 .filter(x=>Number.isFinite(x.fee) && Number.isFinite(x.price))
                 .map(({keys,price,fee})=>({keys,price,fee}));
               finish(offers.length?'ready':'empty',offers);
@@ -351,7 +370,6 @@
       !known?'Termékár':x.estimated?'Becsült végösszeg':'Szállítással';
     const value=Number.isFinite(base)?ft(known?x.total:base):'';
     const details=[];
-    if(x.fromDesktop)details.push('Szállítás az asztali nézetből: '+ft(x.fee));
     if(x.estimated)details.push('Becsült szállítás: '+ft(stats.average)+' ('+stats.count+' ismert díj alapján)');
     if(stats.average===null && lookup.state==='loading')details.push('Szállítási díjak ellenőrzése…');
     else if(stats.average===null)details.push(stats.single?'A szállítási díj nem becsülhető.':'Nem sikerült szállítási díjat kiolvasni, nincs becslés.');
@@ -538,8 +556,12 @@
     const checked=nodes.filter(n=>baseline.has(n));
     const visibleFees=checked.filter(n=>baseline.get(n)).length;
     detail+=' · Eredeti kártyaszövegben felismert díjak: '+visibleFees+'/'+checked.length+
-      ' · Helyi díjak a szűrt listán: '+localCount+' · Asztali nézetből átvéve: '+items.filter(x=>x.fromDesktop).length;
-    if(lookup.state==='failed')detail+=' · Az asztali nézet lekérése sikertelen.';
+      ' · Helyi díjak a szűrt listán: '+localCount+' · Párosított díjak: '+items.filter(x=>x.fromDesktop).length;
+    if(lookup.http)detail+=' · HTTP '+lookup.http+' · '+(lookup.rows||0)+' beérkezett sor · '+lookup.offers.length+' felismert díj';
+    if(lookup.state==='loading')detail+=' · Lekérés folyamatban.';
+    if(lookup.state==='unavailable')detail+=' · A Tampermonkey lekérési engedélye nem érhető el.';
+    if(lookup.state==='mobile')detail+=' · A szerver mobilos listát küldött.';
+    if(lookup.state==='failed')detail+=' · A díjak lekérése sikertelen.';
     if(lookup.state==='empty')detail+=' · A második lekérésben sem találtam díjakat.';
     status(items.length+' raktáron · '+modeName,priced!==items.length);
     for (const link of all(root,'[data-akorderby="0"],#order-dropdown,option')) {
