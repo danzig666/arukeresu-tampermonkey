@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Árukereső - Egyetlen ajánlatlista
 // @namespace    local.arukereso.egylista
-// @version      1.3.0
+// @version      1.3.1
 // @homepageURL  https://github.com/danzig666/arukeresu-tampermonkey
 // @downloadURL  https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/main/Arukereso-EgyLista.user.js
 // @updateURL    https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/main/Arukereso-EgyLista.user.js
@@ -19,7 +19,7 @@
   const txt = e => (e?.textContent || '').replace(/\s+/g,' ').trim();
   const number = s => Number(String(s).replace(/\s/g,'').replace(',','.'));
 
-  const version='1.3.0';
+  const version='1.3.1';
   const product=()=>/-p\d+(?:\/|$)/i.test(document.location?.pathname||'') ||
     document.querySelector('#offer-list,.product-page-top,[itemtype$="/Product"]');
   let badge, panel, summary, counter, detail='', lastError='';
@@ -29,7 +29,7 @@
     if(!badge?.isConnected){
       badge=document.createElement('div');
       badge.id='ak-single-status';
-      badge.style.cssText='all:initial!important;display:block!important;position:fixed!important;bottom:calc(12px + env(safe-area-inset-bottom,0px))!important;right:10px!important;z-index:2147483647!important';
+      badge.style.cssText='all:initial!important;display:block!important;box-sizing:border-box!important;width:100%!important;padding:6px 10px!important;clear:both!important;order:-1!important';
       const shadow=badge.attachShadow({mode:'open'});
       const make=(tag,text,parent=shadow)=>{
         const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;
@@ -40,7 +40,10 @@
         section{background:white;color:#163d34;width:min(285px,81vw);margin-bottom:6px;max-height:60vh;overflow:auto}
         section button{margin:4px 3px 4px 0}
         p{font-weight:400;overflow-wrap:anywhere}
-        footer{display:flex;justify-content:flex-end;gap:4px}
+        footer{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+        footer button{font-size:13px;padding:6px 10px;box-shadow:none;border-radius:7px;min-height:38px}
+        footer button+button{background:#edf4f2;color:#144d43}
+        section{box-sizing:border-box;box-shadow:none;padding:6px;width:100%}
       `);
       panel=make('section','');panel.hidden=true;
       make('strong','Árukereső · Egy lista '+version,panel);
@@ -54,10 +57,26 @@
       const bar=make('footer','');
       counter=make('button','Egy lista',bar);
       counter.onclick=()=>{panel.hidden=!panel.hidden;};
+      const quick=make('button','Ár + szállítás',bar);
+      quick.className='ak-mobile';
+      quick.onclick=()=>{choose(totals?'0':'total');panel.hidden=true;run();};
       const close=make('button','×',bar);
       close.setAttribute('aria-label','Jelzés elrejtése az oldal újratöltéséig');
       close.onclick=()=>badge.style.setProperty('display','none','important');
-      document.body.append(badge);
+      shadow.append(panel);
+    }
+    const host=document.querySelector('[data-ak-root]');
+    if(host){
+      const form=host.querySelector(':scope > #offer-filter-form');
+      if(form){ if(form.nextElementSibling!==badge)form.after(badge); }
+      else if(host.firstElementChild!==badge)host.prepend(badge);
+    }else if(!badge.isConnected){
+      (document.querySelector('h1')||document.body.firstElementChild)?.after(badge);
+      if(!badge.isConnected)document.body.append(badge);
+    }
+    if(typeof message==='string'){
+      const quick=badge.shadowRoot.querySelector('.ak-mobile');
+      quick.textContent=message.includes('Ár + szállítás')?'Csak ár':'Ár + szállítás';
     }
     const label='Egy lista · '+message;
     if(counter.textContent!==label) counter.textContent=label;
@@ -137,17 +156,56 @@
     }
     const choice=menu?.querySelector('.ak-choice a');
     if(choice) choice.textContent=(totals?'✓ ':'')+label;
-    let mobile=root.querySelector('.ak-mobile');
-    if (!mobile) {
-      mobile=document.createElement('button');
-      mobile.type='button';
-      mobile.className='ak-mobile btn btn-default';
-      const form=root.querySelector('#offer-filter-form');
-      if(form) form.after(mobile); else root.prepend(mobile);
+  }
+
+  // Mobilon a kártyák az eredeti szülőelemükben maradnak. Csak a vizuális sorrend változik.
+  style.textContent+=`
+    [data-ak-flow]{display:flex!important;flex-direction:column!important;align-items:stretch!important}
+    [data-ak-flow] [data-ak-group]:not([hidden]):not([data-single-empty]){display:contents!important}
+    [data-ak-flow] [data-ak-card]{order:var(--ak-rank)!important;min-width:0;max-width:100%;box-sizing:border-box}
+    [data-ak-flow] .ak-final[data-ak-note]{padding:6px 12px;margin:0 0 5px;background:#f2f7f6;box-sizing:border-box}
+    [data-ak-flow] [data-ak-tail]{order:2147483646!important}
+  `;
+  const notes=new WeakMap();
+  function visualOrder(root,rows,items,best){
+    const count=new Map(),groups=new Set(),cards=new Set(),live=new Set();
+    for(const {row} of rows){
+      for(let n=row;n && n!==root;n=n.parentElement)count.set(n,(count.get(n)||0)+1);
     }
-    mobile.textContent=totals?'✓ '+label+' · Kikapcsolás':label;
-    mobile.setAttribute('aria-pressed',String(totals));
-    if(!menu) mobile.style.display='block';
+    for(const x of rows){
+      let card=x.row;
+      while(card.parentElement!==root && count.get(card.parentElement)===1 &&
+          !card.parentElement.matches('[id^="offer-block-"],#offers,.offer-list,[data-ak-root]') &&
+          !card.parentElement.querySelector('#offer-filter-form,#ak-single-status,h2,form')) card=card.parentElement;
+      x.unit=card;
+      cards.add(card);
+      for(let n=card.parentElement;n && n!==root;n=n.parentElement)groups.add(n);
+    }
+    for(const el of all(root,'[data-ak-card],[data-ak-group],[data-ak-tail],[data-single-copy]')){
+      if(!cards.has(el)){el.removeAttribute('data-ak-card');el.removeAttribute('data-single-copy');}
+      if(!groups.has(el))el.removeAttribute('data-ak-group');
+      el.removeAttribute('data-ak-tail');
+    }
+    root.setAttribute('data-ak-flow','');
+    for(const g of groups) if(getComputedStyle(g).display!=='none')g.setAttribute('data-ak-group','');
+    for(const card of cards)card.setAttribute('data-single-copy','');
+    items.forEach((x,i)=>{
+      const card=x.unit;
+      card.removeAttribute('data-single-copy');
+      card.setAttribute('data-ak-card','');
+      card.style.setProperty('--ak-rank',String(2*i+1));
+      if(totals){
+        let note=notes.get(card);
+        if(!note){note=document.createElement('div');notes.set(card,note);note.setAttribute('data-ak-note','');}
+        if(card.nextElementSibling!==note)card.after(note);
+        note.style.setProperty('order',String(2*i+2),'important');
+        showTotal(x,best,note);
+        live.add(note);
+      }
+    });
+    for(const el of all(root,'[data-ak-note]'))if(!live.has(el))el.remove();
+    for(const el of all(root,'[class*="pagination"],[class*="load-more"],[id*="load-more"]'))
+      if(!count.has(el) && !el.closest('[data-ak-card]'))el.setAttribute('data-ak-tail','');
   }
 
   function shipping(row) {
@@ -165,9 +223,9 @@
     return Infinity;
   }
 
-  function showTotal(x,best) {
+  function showTotal(x,best,note) {
     const parent=x.row.querySelector('.col-price,.row-price') || x.row;
-    let el=x.row.querySelector('.ak-final');
+    let el=note || x.row.querySelector('.ak-final');
     if(!totals){el?.remove();return;}
     if(!el){el=document.createElement('span');parent.append(el);}
     const known=Number.isFinite(x.total);
@@ -280,10 +338,14 @@
       if (mode==='3') items.sort((a,b)=>a.distance-b.distance);
     }
     const best=items.reduce((min,x)=>Math.min(min,x.total),Infinity);
-    items.forEach(x=>showTotal(x,best));
+    const visual=root.hasAttribute('data-ak-flow') || window.matchMedia?.('(pointer:coarse), (max-width: 767px)').matches ||
+      window.navigator?.maxTouchPoints>0 || nodes.some(n=>n.matches('.device-mobile'));
+    if(visual)visualOrder(root,rows,items,best);
+    else items.forEach(x=>showTotal(x,best));
     root.setAttribute('data-single-list','');
     root.dataset.singleMode=mode;
     document.documentElement.setAttribute('data-ak-merged','');
+    if(!visual){
     for (const x of rows) x.unit.toggleAttribute('data-single-copy',seen.get(x.key)!==x);
     // Az eredeti elemekkel együtt a kattintáskezelők és az ajánlatok hivatkozásai is megmaradnak.
     const visible = rows.filter(x=>seen.get(x.key)===x);
@@ -297,6 +359,7 @@
     for (const block of blocks) block.toggleAttribute('data-single-empty',
       block!==target && !items.some(x=>block.contains(x.unit)) &&
       !all(block,'button').some(b=>!b.closest('.optoffer')));
+    }
     const priced=items.filter(x=>Number.isFinite(x.price)).length;
     const modeName={'0':'Ár','1':'Értékelés','2':'Készlet','3':'Távolság','total':'Ár + szállítás'}[mode]||'Ár';
     detail=modeName+' · '+items.length+' ajánlat · '+priced+' felismert ár · '+items.filter(x=>Number.isFinite(x.total)).length+' ismert végösszeg';
