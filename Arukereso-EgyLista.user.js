@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Árukereső - Egyetlen ajánlatlista
 // @namespace    local.arukereso.egylista
-// @version      1.5.0
+// @version      1.5.1
 // @homepageURL  https://github.com/danzig666/arukeresu-tampermonkey
 // @downloadURL  https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/main/Arukereso-EgyLista.user.js
 // @updateURL    https://raw.githubusercontent.com/danzig666/arukeresu-tampermonkey/main/Arukereso-EgyLista.user.js
@@ -19,7 +19,7 @@
   const txt = e => (e?.textContent || '').replace(/\s+/g,' ').trim();
   const number = s => Number(String(s).replace(/\s/g,'').replace(',','.'));
 
-  const version='1.5.0';
+  const version='1.5.1';
   const product=()=>/-p\d+(?:\/|$)/i.test(document.location?.pathname||'') ||
     document.querySelector('#offer-list,.product-page-top,[itemtype$="/Product"]');
   const totalsActive=message=>message.includes('Ár + szállítás');
@@ -164,7 +164,19 @@
     [data-ak-flow]{display:flex!important;flex-direction:column!important;align-items:stretch!important}
     [data-ak-flow] [data-ak-group]:not([hidden]):not([data-single-empty]){display:contents!important}
     [data-ak-flow] [data-ak-card]{order:var(--ak-rank)!important;min-width:0;max-width:100%;box-sizing:border-box}
-    [data-ak-root] .ak-final[data-ak-note]{padding:8px 12px;margin:6px 0 0;background:#edf7f3;box-sizing:border-box;clear:both;width:100%;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+    :is(#offer-list,[data-ak-root]) .ak-final[data-ak-note]{
+      display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;
+      padding:9px 12px;margin:6px 0 0;background:#edf7f3;box-sizing:border-box;clear:both;
+      width:100%;font:600 14px/1.3 system-ui,sans-serif;color:#10543e;text-align:left;overflow-wrap:anywhere
+    }
+    :is(#offer-list,[data-ak-root]) .ak-final[data-ak-note].unknown{background:#fff5e3;color:#804300}
+    :is(#offer-list,[data-ak-root]) .ak-final[data-ak-note] .ak-sum{
+      justify-self:end;text-align:right;white-space:nowrap;font:800 clamp(22px,6.2vw,26px)/1.15 system-ui,sans-serif;
+      font-variant-numeric:tabular-nums;color:inherit
+    }
+    :is(#offer-list,[data-ak-root]) .ak-final[data-ak-note] .ak-extra{
+      grid-column:1/-1;font:400 13px/1.35 system-ui,sans-serif;color:inherit
+    }
     [data-ak-flow] [data-ak-tail]{order:2147483646!important}
   `;
   const notes=new WeakMap();
@@ -240,16 +252,22 @@
   function showTotal(x,stats,el) {
     const ft=n=>format.format(n)+' Ft';
     const base=Math.round(x.price);
-    let text;
-    if(!Number.isFinite(base))text='A termék ára nem ismert';
-    else if(stats.average===null)text='Termékár: '+ft(base)+' · Egyik ajánlatnál sincs szállítási díj megadva, nincs becslés.';
-    else if(x.estimated)text='Becsült végösszeg: '+ft(x.total)+' · Szállítás: kb. '+ft(stats.average)+' ('+stats.count+' ismert díj alapján)';
-    else text='Szállítással: '+ft(x.total);
-    if(stats.single)text=(stats.average===null && Number.isFinite(base)?'Termékár: '+ft(base)+' · A szállítási díj nem becsülhető.':text)+' · Csak egy ajánlat van raktáron.';
-    const uncertain=x.estimated || !Number.isFinite(x.total);
-    el.className='ak-final'+(uncertain?' unknown':'');
-    el.style.color=uncertain?'#864600':'';
-    if(el.textContent!==text)el.textContent=text;
+    const known=Number.isFinite(x.total);
+    const label=!Number.isFinite(base)?'A termék ára nem ismert':
+      !known?'Termékár':x.estimated?'Becsült végösszeg':'Szállítással';
+    const value=Number.isFinite(base)?ft(known?x.total:base):'';
+    const details=[];
+    if(x.estimated)details.push('Becsült szállítás: '+ft(stats.average)+' ('+stats.count+' ismert díj alapján)');
+    if(stats.average===null)details.push(stats.single?'A szállítási díj nem becsülhető.':'Egyik ajánlatnál sincs szállítási díj megadva, nincs becslés.');
+    if(stats.single)details.push('Csak egy ajánlat van raktáron.');
+    el.className='ak-final'+(x.estimated || !known?' unknown':'');
+    const parts=[['ak-caption',label],['ak-sum',value],['ak-extra',details.join(' ')]];
+    for(const [cls,text] of parts){
+      let part=el.querySelector('.'+cls);
+      if(!text){part?.remove();continue;}
+      if(!part){part=document.createElement('span');part.className=cls;el.append(part);}
+      if(part.textContent!==text)part.textContent=text;
+    }
   }
 
   function parse(row) {
